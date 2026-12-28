@@ -31,11 +31,18 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;bo
 <p>Bloque completo:</p>
 <pre id="o"></pre>
 <button id="cl" type="button">Copiar bloque</button>
+
+<p>Link para compartir:</p>
+<pre id="k"></pre>
+<button id="ck" type="button">Copiar link</button>
+<button id="sh" type="button">Compartir link</button>
 </main>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
   var val = function (i) { return JSON.stringify($(i).value.trim()); };
+
+  var BASE = 'https://proyectosolaronline.github.io/Balam-traductor-/?cliente=';
 
   function slug(t) {
     return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -46,11 +53,12 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;bo
     $('s').textContent = slug($('n').value);
     var clave = $('s').textContent || 'negocio';
     $('o').textContent =
-      '    ' + JSON.stringify(clave) + ': {   // ?cliente=' + clave + '\n' +
+      '    ' + JSON.stringify(clave) + ': {   // ' + BASE + clave + '\n' +
       '      nombre:    ' + val('n') + ',\n' +
       '      ubicacion: ' + val('u') + ',\n' +
       '      link:      ' + val('l') + '\n' +
       '    },';
+    $('k').textContent = BASE + clave;
   }
 
   function copiar(boton, texto) {
@@ -68,6 +76,12 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;bo
   ['n', 'u', 'l'].forEach(function (i) { $(i).oninput = hacer; });
   $('cs').onclick = function () { copiar(this, $('s').textContent); };
   $('cl').onclick = function () { copiar(this, $('o').textContent); };
+  $('ck').onclick = function () { copiar(this, $('k').textContent); };
+  $('sh').onclick = function () {
+    var url = $('k').textContent;
+    if (!navigator.share) { copiar(this, url); return; }
+    navigator.share({ title: $('n').value.trim() || 'Traductor', url: url }).catch(function () {});
+  };
   hacer();
 })();
 </script>
