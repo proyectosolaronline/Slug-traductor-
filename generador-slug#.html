@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de slug</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#062b36;color:#fff;font:16px system-ui,sans-serif}
+main{max-width:480px;margin:0 auto}
+h1{font-size:20px}
+label{display:block;margin:12px 0 4px;font-weight:700}
+input,button{width:100%;padding:13px;border:0;border-radius:12px;font-size:16px}
+button{margin-top:8px;background:#FFBF00;color:#1A1200;font-weight:800}
+pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;border-radius:12px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Generador de slug</h1>
+<label for="n">Nombre del negocio</label>
+<input id="n" placeholder="Guía José Pérez">
+<label for="d">Descripción</label>
+<input id="d" placeholder="Artesanías hechas a mano">
+<label for="u">GPS (latitud,longitud)</label>
+<input id="u" placeholder="20.622310,-88.409133">
+<label for="l">Link o WhatsApp</label>
+<input id="l" placeholder="https://wa.me/52XXXXXXXXXX">
+
+<p>Slug: <strong id="s"></strong></p>
+<button id="cs" type="button">Copiar slug</button>
+
+<p>Bloque completo:</p>
+<pre id="o"></pre>
+<button id="cl" type="button">Copiar bloque</button>
+
+<p>Link para compartir:</p>
+<pre id="k"></pre>
+<button id="ck" type="button">Copiar link</button>
+<button id="sh" type="button">Compartir link</button>
+</main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var val = function (i) { return JSON.stringify($(i).value.trim()); };
+
+  var BASE = 'https://proyectosolaronline.github.io/Balam-traductor-/?cliente=';
+
+  function slug(t) {
+    return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  function hacer() {
+    $('s').textContent = slug($('n').value);
+    var clave = $('s').textContent || 'negocio';
+    $('o').textContent =
+      '    ' + JSON.stringify(clave) + ': {   // ' + BASE + clave + '\n' +
+      '      nombre:    ' + val('n') + ',\n' +
+      '      descripcion: ' + val('d') + ',\n' +
+      '      ubicacion: ' + val('u') + ',\n' +
+      '      link:      ' + val('l') + '\n' +
+      '    },';
+    $('k').textContent = BASE + clave;
+  }
+
+  function copiar(boton, texto) {
+    var antes = boton.textContent;
+    var listo = function (m) {
+      boton.textContent = m;
+      setTimeout(function () { boton.textContent = antes; }, 1500);
+    };
+    if (!navigator.clipboard) { listo('Mantén presionado el texto para copiar'); return; }
+    navigator.clipboard.writeText(texto).then(
+      function () { listo('Copiado'); },
+      function () { listo('Mantén presionado el texto para copiar'); });
+  }
+
+  ['n', 'd', 'u', 'l'].forEach(function (i) { $(i).oninput = hacer; });
+  $('cs').onclick = function () { copiar(this, $('s').textContent); };
+  $('cl').onclick = function () { copiar(this, $('o').textContent); };
+  $('ck').onclick = function () { copiar(this, $('k').textContent); };
+  $('sh').onclick = function () {
+    var url = $('k').textContent;
+    if (!navigator.share) { copiar(this, url); return; }
+    navigator.share({ title: $('n').value.trim() || 'Traductor', url: url }).catch(function () {});
+  };
+  hacer();
+})();
+</script>
+</body>
+</html>
