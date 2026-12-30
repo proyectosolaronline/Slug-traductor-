@@ -24,7 +24,9 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;bo
 <input id="d" placeholder="Artesanías hechas a mano">
 <label for="u">GPS (latitud,longitud)</label>
 <input id="u" placeholder="20.622310,-88.409133">
-<label for="l">Link o WhatsApp</label>
+<button id="am" type="button">🗺️ Elegir en el mapa</button>
+<iframe id="fm" title="Mapa" allow="geolocation" hidden style="width:100%;height:70vh;border:0;border-radius:12px;margin-top:8px"></iframe>
+  <label for="l">Link o WhatsApp</label>
 <input id="l" placeholder="https://wa.me/52XXXXXXXXXX">
 
 <p>Slug: <strong id="s"></strong></p>
@@ -86,6 +88,17 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;bo
     navigator.share({ title: $('n').value.trim() || 'Traductor', url: url }).catch(function () {});
   };
   hacer();
+    $('am').onclick = function () {
+    var f = $('fm');
+    if (f.hidden) f.src = 'mapa.html?u=' + encodeURIComponent($('u').value);
+    f.hidden = !f.hidden;
+  };
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== $('fm').contentWindow || e.data.tipo !== 'ubicacion') return;
+    $('u').value = e.data.valor;
+    $('fm').hidden = true;
+    hacer();
+  });
 })();
 </script>
 </body>
