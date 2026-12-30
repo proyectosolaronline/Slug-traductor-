@@ -101,5 +101,49 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0e3f4f;padding:12px;bo
   });
 })();
 </script>
+  <script>
+function monitorInternet() {
+  var aviso = document.createElement('div');
+  aviso.setAttribute('role', 'status');
+  aviso.style.cssText = 'position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:8px;right:8px;z-index:9999;padding:8px;border-radius:12px;text-align:center;font:700 13px system-ui;color:#fff;pointer-events:none;display:none';
+  document.body.appendChild(aviso);
+  var fallaba = false, ocupado = false, reloj;
+
+  function mostrar(texto, color, ms) {
+    clearTimeout(reloj);
+    aviso.textContent = texto;
+    aviso.style.background = color;
+    aviso.style.display = 'block';
+    if (ms) reloj = setTimeout(function () { aviso.style.display = 'none'; }, ms);
+  }
+  function sinRed() {
+    fallaba = true;
+    mostrar('⚠️ Sin internet', '#b42318');
+  }
+  function revisar() {
+    if (!navigator.onLine) return sinRed();
+    if (ocupado || document.hidden) return;
+    ocupado = true;
+    var inicio = Date.now(), corte = new AbortController();
+    var limite = setTimeout(function () { corte.abort(); }, 8000);
+    fetch(location.pathname + '?ping=' + inicio, { method: 'HEAD', cache: 'no-store', signal: corte.signal })
+      .then(function () {
+        if (Date.now() - inicio > 2500) { fallaba = true; return mostrar('🐢 Internet lento', '#9a6700'); }
+        if (!fallaba) return;
+        fallaba = false;
+        var mapa = document.getElementById('fm');
+        if (mapa && !mapa.hidden) mapa.src = mapa.src; // recarga el mapa
+        mostrar('✅ Conexión recuperada', '#047857', 3000);
+      })
+      .catch(sinRed)
+      .then(function () { clearTimeout(limite); ocupado = false; });
+  }
+  window.addEventListener('offline', sinRed);
+  window.addEventListener('online', revisar);
+  setInterval(revisar, 10000);
+  revisar();
+}
+monitorInternet();
+  </script>
 </body>
 </html>
