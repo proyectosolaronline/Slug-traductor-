@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seleccionar ubicación</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font:14px system-ui,sans-serif}
+body{display:flex;flex-direction:column;background:#0A0E17;color:#E0E0E0}
+#map{flex:1;min-height:0}
+#info{padding:8px 10px;font-weight:600;text-align:center}
+.fila{display:flex;gap:8px;padding:0 8px 8px}
+.fila input{flex:1;min-width:0;padding:11px;border:2px solid #7B2FF7;border-radius:8px;background:#1A1A2E;color:#E0E0E0;font-size:16px}
+.fila button{padding:11px 14px;border:0;border-radius:8px;background:#00D4FF;color:#0A0E17;font-weight:700}
+.pop button{margin:8px 3px 0;padding:8px 14px;border:0;border-radius:6px;color:#fff;font-weight:600}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="info" role="status">Toca el mapa o usa 📍</div>
+<div class="fila"><input id="link" placeholder="Link de Google Maps o lat,lng"><button type="button" id="usar">📍 Usar link</button></div>
+<script>
+const $=i=>document.getElementById(i);
+const map=L.map('map',{center:[20.62231,-88.409133],zoom:13,minZoom:4,maxZoom:19,maxBounds:[[-90,-180],[90,180]],maxBoundsViscosity:1,zoomControl:false});
+L.control.zoom({position:'topright'}).addTo(map);
+const calle=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19});
+const satelite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19});
+calle.addTo(map);
+L.control.layers({'🌍 Calle':calle,'🛰️ Satélite':satelite}).addTo(map);
+
+let marker=null,previa=null;
+
+function poner(lat,lng){
+  if(marker)map.removeLayer(marker);
+  marker=L.marker([lat,lng],{draggable:true}).addTo(map);
+  marker.on('dragend',()=>{const p=marker.getLatLng().wrap();pendiente(p.lat,p.lng);});
+}
+function popup(lat,lng,dir){
+  const d=document.createElement('div');
+  d.className='pop';d.style.textAlign='center';
+  d.innerHTML='<strong>📍 Nueva ubicación (sin confirmar)</strong><br><span></span><br><small>'+lat.toFixed(6)+', '+lng.toFixed(6)+'</small><br><button type="button" style="background:#28a745">✅ Confirmar</button><button type="button" style="background:#6c757d">✖ Regresar</button>';
+  d.querySelector('span').textContent=dir;
+  const b=d.querySelectorAll('button');
+  b[0].onclick=()=>confirmar(lat,lng);
+  b[1].onclick=regresar;
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+}
+function pendiente(lat,lng){
+  const m=marker;
+  m.unbindPopup().bindPopup(popup(lat,lng,'Obteniendo dirección...'),{maxWidth:280,closeOnClick:false}).openPopup();
+  $('info').textContent='⚠️ Ubicación pendiente de confirmar';
+  fetch('https://nominatim.openstreetmap.org/reverse?format=json&accept-language=es&lat='+lat+'&lon='+lng)
+    .then(r=>r.json())
+    .then(d=>{const p=m.getLatLng().wrap();if(m===marker&&m.getPopup()&&d.display_name&&Math.abs(p.lat-lat)<1e-9&&Math.abs(p.lng-lng)<1e-9)m.setPopupContent(popup(lat,lng,d.display_name));})
+    .catch(()=>{});
+}
+function colocar(lat,lng){poner(lat,lng);pendiente(lat,lng);}
+function confirmar(lat,lng){
+  previa=[lat,lng];
+  marker.closePopup();marker.unbindPopup();
+  const valor=lat.toFixed(6)+','+lng.toFixed(6);
+  $('info').textContent='✅ Ubicación confirmada: '+valor;
+  if(window.parent!==window)parent.postMessage({tipo:'ubicacion',valor:valor},location.origin);
+}
+function regresar(){
+  if(previa){
+    poner(previa[0],previa[1]);map.setView(previa,map.getZoom());
+    $('info').textContent='✅ Ubicación anterior conservada';
+  }else{
+    map.removeLayer(marker);marker=null;
+    $('info').textContent='⚠️ Haz clic en el mapa';
+  }
+}
+map.on('click',e=>{const p=e.latlng.wrap();colocar(p.lat,p.lng);});
+
+const Gps=L.Control.extend({
+  options:{position:'topleft'},
+  onAdd:function(){
+    const c=L.DomUtil.create('div','leaflet-bar leaflet-control');
+    c.innerHTML='<button type="button" style="width:44px;height:44px;border:0;background:#fff;font-size:22px" title="Obtener mi ubicación" aria-label="Mi GPS">📍</button>';
+    L.DomEvent.disableClickPropagation(c);
+    c.onclick=()=>{
+      if(!navigator.geolocation){$('info').textContent='⚠️ Tu navegador no soporta GPS';return;}
+      $('info').textContent='Buscando tu ubicación…';
+      navigator.geolocation.getCurrentPosition(
+        pos=>{const a=pos.coords.latitude,o=pos.coords.longitude;map.setView([a,o],16);colocar(a,o);},
+        e=>{$('info').textContent='⚠️ No se pudo obtener ubicación (código '+e.code+')';});
+    };
+    return c;
+  }
+});
+map.addControl(new Gps());
+
+function coords(t){
+  const patrones=[/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/,/[?&](?:q|ll)=(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/,/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/,/(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/];
+  for(const p of patrones){const m=t.match(p);if(m)return [parseFloat(m[1]),parseFloat(m[2])];}
+  return null;
+}
+$('usar').onclick=()=>{
+  const c=coords($('link').value.trim());
+  if(!c){$('info').textContent='❌ Sin coordenadas. Si es un link corto, ábrelo y copia las coordenadas';return;}
+  map.setView(c,16);colocar(c[0],c[1]);$('link').value='';
+};
+
+const ini=coords(new URLSearchParams(location.search).get('u')||'');
+if(ini){previa=ini;map.setView(ini,16);poner(ini[0],ini[1]);}
+</script>
+</body>
+</html>
